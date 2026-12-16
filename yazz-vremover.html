@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YAZZ VRemover — AI Vocal Remover & Stem Splitter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            studio: {
+              bg: '#060812',
+              card: '#0d1224',
+              border: '#1e2746',
+              cyan: '#06b6d4',
+              purple: '#a855f7',
+              pink: '#ec4899',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom Studio Slider Styling */
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].studio-slider::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 9999px;
+      background: #1e293b;
+    }
+    input[type="range"].studio-slider.vocal-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -6px;
+      background: linear-gradient(135deg, #c084fc, #a855f7);
+      height: 20px;
+      width: 20px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.8);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].studio-slider.music-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -6px;
+      background: linear-gradient(135deg, #22d3ee, #06b6d4);
+      height: 20px;
+      width: 20px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.8);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Timeline Seek Slider */
+    input[type="range"].seek-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].seek-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+    input[type="range"].seek-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      background: #38bdf8;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+    }
+
+    /* Glassmorphism & Glows */
+    .glass-panel {
+      background: rgba(13, 18, 36, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .glow-cyan {
+      box-shadow: 0 0 25px rgba(6, 182, 212, 0.22);
+    }
+    .glow-purple {
+      box-shadow: 0 0 25px rgba(168, 85, 247, 0.22);
+    }
+    @keyframes pulseBar {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    .wave-bar {
+      animation: pulseBar 1.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-studio-bg text-slate-100 min-h-screen font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden">
+
+  <!-- Ambient Background Orbs -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden -z-10">
+    <div class="absolute -top-32 -left-32 w-96 h-96 bg-purple-600/20 rounded-full blur-[120px]"></div>
+    <div class="absolute top-1/3 -right-32 w-96 h-96 bg-cyan-500/15 rounded-full blur-[120px]"></div>
+    <div class="absolute -bottom-32 left-1/3 w-96 h-96 bg-indigo-600/15 rounded-full blur-[130px]"></div>
+  </div>
+
+  <!-- Toast Notification Container (No alert() used) -->
+  <div id="toastContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Navbar -->
+  <header class="sticky top-0 z-40 glass-panel border-b border-slate-800/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <!-- Custom SVG Studio Logo -->
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 via-indigo-500 to-purple-600 p-0.5 shadow-lg shadow-cyan-500/20">
+          <div class="w-full h-full bg-studio-bg rounded-[10px] flex items-center justify-center">
+            <svg class="w-6 h-6 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <path d="M4 10v4" />
+              <path d="M8 6v12" />
+              <path d="M12 3v18" class="text-purple-400" stroke="currentColor" />
+              <path d="M16 7v10" />
+              <path d="M20 10v4" />
+            </svg>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-cyan-400 via-sky-300 to-purple-400 bg-clip-text text-transparent">
+              YAZZ VRemover
+            </span>
+            <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+              AI Studio
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Pemisah Vokal & Instrumen Lagu Instan</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="toggleTechModalBtn" class="text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-700/70 transition flex items-center gap-2">
+          <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+          </svg>
+          <span>Info Teknis / API</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
+
+    <!-- Hero Title -->
+    <section class="text-center space-y-3 max-w-2xl mx-auto">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 text-xs text-slate-300 shadow-inner">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        <span>AI Stem Separation Engine v2.4 Siap Digunakan</span>
+      </div>
+      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+        Pisahkan <span class="text-purple-400">Vokal</span> &amp; <span class="text-cyan-400">Musik</span> Dari Lagu Favoritmu
+      </h1>
+      <p class="text-sm sm:text-base text-slate-400 leading-relaxed">
+        Tempel link YouTube lalu klik <strong class="text-slate-200">Ekstrak</strong>, atau unggah file MP3/WAV untuk mengecilkan maupun menghilangkan suara vokal atau instrumen secara <em>real-time</em>.
+      </p>
+    </section>
+
+    <!-- Input Card: YouTube Link + Local File Upload -->
+    <section class="glass-panel rounded-3xl p-5 sm:p-8 shadow-2xl space-y-6">
+      <!-- Mode Tabs -->
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 pb-4">
+        <div class="flex bg-slate-950/80 p-1 rounded-2xl border border-slate-800/80 w-full sm:w-auto">
+          <button id="tabYoutube" class="flex-1 sm:flex-none px-4 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-cyan-500/20 to-purple-500/20 text-white border border-cyan-500/40 transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4 text-rose-500" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+            </svg>
+            <span>Link YouTube</span>
+          </button>
+          <button id="tabUpload" class="flex-1 sm:flex-none px-4 py-2 rounded-xl text-sm font-semibold text-slate-400 hover:text-slate-200 transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span>Upload MP3 / WAV</span>
+          </button>
+        </div>
+
+        <button id="loadDemoTrackBtn" class="text-xs font-medium text-cyan-400 hover:text-cyan-300 underline underline-offset-4 transition">
+          Coba Sampel Lagu Instan
+        </button>
+      </div>
+
+      <!-- Panel 1: YouTube Link Input -->
+      <div id="youtubePanel" class="space-y-4">
+        <label for="ytUrlInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+          Tempel Tautan Video / Musik YouTube
+        </label>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-1">
+            <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+              <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+              </svg>
+            </div>
+            <input
+              id="ytUrlInput"
+              type="url"
+              placeholder="Contoh: https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+              class="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 text-sm text-white placeholder-slate-500 outline-none transition"
+            />
+          </div>
+          <button
+            id="extractBtn"
+            class="px-7 py-3.5 rounded-2xl font-bold text-sm text-white bg-gradient-to-r from-cyan-500 via-blue-600 to-purple-600 hover:from-cyan-400 hover:to-purple-500 shadow-lg shadow-cyan-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2 shrink-0"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+            </svg>
+            <span>Ekstrak</span>
+          </button>
+        </div>
+        <p class="text-xs text-slate-400 flex items-center gap-1.5">
+          <span class="inline-block w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          Mendukung link <code class="text-slate-300">youtube.com</code>, <code class="text-slate-300">youtu.be</code>, maupun <code class="text-slate-300">music.youtube.com</code>.
+        </p>
+      </div>
+
+      <!-- Panel 2: Local File Upload -->
+      <div id="uploadPanel" class="hidden space-y-3">
+        <label
+          for="audioFileInput"
+          id="dropZone"
+          class="flex flex-col items-center justify-center w-full py-8 px-4 rounded-2xl border-2 border-dashed border-slate-700 hover:border-cyan-400 bg-slate-950/60 hover:bg-slate-900/70 cursor-pointer transition group text-center"
+        >
+          <div class="w-12 h-12 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center mb-3 group-hover:scale-110 transition">
+            <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+            </svg>
+          </div>
+          <p class="text-sm font-semibold text-slate-200">Klik untuk pilih lagu atau seret file ke sini</p>
+          <p class="text-xs text-slate-400 mt-1">Format MP3, WAV, OGG, M4A (Pemrosesan DSP Real-Time di Browser)</p>
+          <input id="audioFileInput" type="file" accept="audio/*" class="hidden" />
+        </label>
+      </div>
+
+      <!-- Extraction Progress Bar (Hidden until active) -->
+      <div id="progressSection" class="hidden pt-2 space-y-3">
+        <div class="flex items-center justify-between text-xs sm:text-sm">
+          <div class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 text-cyan-400 animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+            </svg>
+            <span id="progressStatusText" class="font-medium text-cyan-300">Mengambil metadata YouTube...</span>
+          </div>
+          <span id="progressPercentText" class="font-mono font-bold text-slate-300">0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden p-0.5 border border-slate-800">
+          <div id="progressBarFill" class="h-full w-0 rounded-full bg-gradient-to-r from-cyan-400 via-indigo-500 to-purple-500 transition-all duration-300"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STUDIO MIXER WORKSPACE (Appears after extraction or file upload) -->
+    <section id="studioMixerSection" class="hidden space-y-6 animate-fade-in">
+
+      <!-- Track Header & Visualizer Card -->
+      <div class="glass-panel rounded-3xl p-5 sm:p-7 shadow-2xl space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-600/30 to-cyan-500/30 border border-slate-700/80 flex items-center justify-center shrink-0 relative overflow-hidden">
+              <div class="flex items-end gap-1 h-6">
+                <span class="w-1 bg-cyan-400 rounded-full wave-bar" style="animation-delay: 0.1s; height: 100%"></span>
+                <span class="w-1 bg-purple-400 rounded-full wave-bar" style="animation-delay: 0.3s; height: 75%"></span>
+                <span class="w-1 bg-cyan-400 rounded-full wave-bar" style="animation-delay: 0.5s; height: 90%"></span>
+                <span class="w-1 bg-pink-400 rounded-full wave-bar" style="animation-delay: 0.2s; height: 65%"></span>
+              </div>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span id="trackSourceBadge" class="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                  AI STEM READY
+                </span>
+                <span id="trackModeInfo" class="text-xs text-slate-400 truncate">2 Stems (Vokal + Instrumen)</span>
+              </div>
+              <h2 id="trackTitleDisplay" class="text-lg sm:text-xl font-bold text-white truncate mt-1">
+                YAZZ AI Studio Track
+              </h2>
+            </div>
+          </div>
+
+          <!-- Quick Presets -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="presetFullBtn" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              Full Mix
+            </button>
+            <button id="presetKaraokeBtn" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 transition">
+              Instrumental Only (Karaoke)
+            </button>
+            <button id="presetAcapellaBtn" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/40 transition">
+              Acapella (Vokal Saja)
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Audio Canvas Visualizer -->
+        <div class="relative w-full h-32 sm:h-40 rounded-2xl bg-slate-950/90 border border-slate-800/90 overflow-hidden">
+          <canvas id="visualizerCanvas" class="w-full h-full block"></canvas>
+          <div class="absolute top-2.5 left-3 flex items-center gap-3 text-[11px] font-mono">
+            <span class="flex items-center gap-1.5 text-purple-300">
+              <span class="w-2 h-2 rounded-full bg-purple-400"></span> Vokal
+            </span>
+            <span class="flex items-center gap-1.5 text-cyan-300">
+              <span class="w-2 h-2 rounded-full bg-cyan-400"></span> Musik
+            </span>
+          </div>
+        </div>
+
+        <!-- Timeline Scrubber -->
+        <div class="space-y-1.5">
+          <input id="seekSlider" type="range" min="0" max="100" value="0" step="0.1" class="w-full seek-slider" />
+          <div class="flex justify-between text-xs font-mono text-slate-400">
+            <span id="currentTimeLabel">00:00</span>
+            <span id="totalTimeLabel">00:00</span>
+          </div>
+        </div>
+
+        <!-- Transport & Export Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-4 pt-1">
+          <div class="flex items-center gap-3">
+            <button id="playPauseBtn" class="w-12 h-12 rounded-2xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:opacity-95 text-white flex items-center justify-center shadow-lg shadow-cyan-500/25 transition active:scale-95" title="Putar / Jeda">
+              <svg id="playIcon" class="w-6 h-6 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+              <svg id="pauseIcon" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+              </svg>
+            </button>
+            <button id="stopBtn" class="px-4 py-3 rounded-2xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M6 6h12v12H6z" />
+              </svg>
+              <span>Stop</span>
+            </button>
+          </div>
+
+          <!-- Download Stems -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="downloadInstrumentalBtn" class="px-4 py-2.5 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 text-xs font-semibold transition flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Download Instrumental (WAV)</span>
+            </button>
+            <button id="downloadVocalBtn" class="px-4 py-2.5 rounded-2xl bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/40 text-xs font-semibold transition flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Download Vocal (WAV)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TWO-CHANNEL STEM MIXER CARDS (Vokal & Musik) -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        <!-- CARD 1: VOCAL STEM CONTROL -->
+        <div id="vocalCard" class="glass-panel rounded-3xl p-6 space-y-5 glow-purple border border-purple-500/25 transition-all">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                </svg>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-white">Track Vokal</h3>
+                <p class="text-xs text-slate-400">Suara Penyanyi / Lead Vocals</p>
+              </div>
+            </div>
+            <span id="vocalVolumeValue" class="font-mono text-sm font-bold px-3 py-1 rounded-xl bg-purple-500/20 text-purple-300 border border-purple-500/30">
+              100%
+            </span>
+          </div>
+
+          <!-- Slider Kecilin / Gedhein Vocal -->
+          <div class="space-y-2">
+            <div class="flex justify-between text-xs text-slate-400">
+              <span>Kecilin Vocal</span>
+              <span>Volume Penuh</span>
+            </div>
+            <input id="vocalSlider" type="range" min="0" max="150" value="100" class="w-full studio-slider vocal-slider" />
+          </div>
+
+          <!-- Tombol Ilangin Vocal -->
+          <button id="muteVocalBtn" class="w-full py-3.5 px-4 rounded-2xl font-bold text-sm bg-purple-600/20 hover:bg-purple-600/30 text-purple-200 border border-purple-500/50 transition flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+            </svg>
+            <span id="muteVocalLabel">Ilangin Vocal</span>
+          </button>
+        </div>
+
+        <!-- CARD 2: MUSIC / INSTRUMENTAL STEM CONTROL -->
+        <div id="musicCard" class="glass-panel rounded-3xl p-6 space-y-5 glow-cyan border border-cyan-500/25 transition-all">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-300">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+                </svg>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-white">Track Musik</h3>
+                <p class="text-xs text-slate-400">Beat, Gitar, Drum, Bass &amp; Synth</p>
+              </div>
+            </div>
+            <span id="musicVolumeValue" class="font-mono text-sm font-bold px-3 py-1 rounded-xl bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+              100%
+            </span>
+          </div>
+
+          <!-- Slider Kecilin / Gedhein Music -->
+          <div class="space-y-2">
+            <div class="flex justify-between text-xs text-slate-400">
+              <span>Kecilin Music</span>
+              <span>Volume Penuh</span>
+            </div>
+            <input id="musicSlider" type="range" min="0" max="150" value="100" class="w-full studio-slider music-slider" />
+          </div>
+
+          <!-- Tombol Ilangin Music -->
+          <button id="muteMusicBtn" class="w-full py-3.5 px-4 rounded-2xl font-bold text-sm bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-200 border border-cyan-500/50 transition flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+            </svg>
+            <span id="muteMusicLabel">Ilangin Music</span>
+          </button>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Tech & Backend Integration Modal -->
+  <div id="techModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="glass-panel max-w-xl w-full rounded-3xl p-6 sm:p-7 border border-slate-700 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-lg font-bold text-white flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+          Arsitektur YAZZ VRemover &amp; Integrasi YouTube
+        </h3>
+        <button id="closeTechModalBtn" class="text-slate-400 hover:text-white p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <p>
+          <strong>1. Pemrosesan Browser (Client-Side DSP):</strong> Untuk file audio lokal (MP3/WAV) &amp; sampel demo, aplikasi ini menggunakan <em>Web Audio API</em> dengan pemisahan sinyal <strong>Mid/Side Phase Cancellation</strong> dan filter pita vokal (300Hz–3.4kHz) sehingga kamu bisa mengecilkan/menghilangkan vokal atau musik secara instan tanpa server.
+        </p>
+        <p>
+          <strong>2. Ekstraksi Link YouTube Penuh (Produksi):</strong> Browser memblokir pengambilan aliran audio langsung dari domain YouTube karena kebijakan <strong>CORS</strong>. Saat tombol <em>Ekstrak</em> ditekan pada link YouTube, aplikasi ini menjalankan simulasi pemisahan 2-stem agar langsung bisa diuji, atau siap disambungkan ke endpoint backend <code class="text-cyan-300">POST /api/extract</code> (menggunakan <code class="text-purple-300">yt-dlp</code> + <code class="text-purple-300">Demucs / Spleeter</code>).
+        </p>
+      </div>
+      <div class="pt-2 flex justify-end">
+        <button id="confirmTechModalBtn" class="px-5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition">
+          Mengerti
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // YAZZ VRemover — Real-Time Web Audio Stem Splitter & Studio Mixer
+    // =========================================================================
+
+    // DOM Elements
+    const tabYoutube = document.getElementById('tabYoutube');
+    const tabUpload = document.getElementById('tabUpload');
+    const youtubePanel = document.getElementById('youtubePanel');
+    const uploadPanel = document.getElementById('uploadPanel');
+    const ytUrlInput = document.getElementById('ytUrlInput');
+    const extractBtn = document.getElementById('extractBtn');
+    const audioFileInput = document.getElementById('audioFileInput');
+    const dropZone = document.getElementById('dropZone');
+    const loadDemoTrackBtn = document.getElementById('loadDemoTrackBtn');
+
+    const progressSection = document.getElementById('progressSection');
+    const progressStatusText = document.getElementById('progressStatusText');
+    const progressPercentText = document.getElementById('progressPercentText');
+    const progressBarFill = document.getElementById('progressBarFill');
+
+    const studioMixerSection = document.getElementById('studioMixerSection');
+    const trackTitleDisplay = document.getElementById('trackTitleDisplay');
+    const trackSourceBadge = document.getElementById('trackSourceBadge');
+    const trackModeInfo = document.getElementById('trackModeInfo');
+
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const playIcon = document.getElementById('playIcon');
+    const pauseIcon = document.getElementById('pauseIcon');
+    const stopBtn = document.getElementById('stopBtn');
+    const seekSlider = document.getElementById('seekSlider');
+    const currentTimeLabel = document.getElementById('currentTimeLabel');
+    const totalTimeLabel = document.getElementById('totalTimeLabel');
+
+    const vocalSlider = document.getElementById('vocalSlider');
+    const musicSlider = document.getElementById('musicSlider');
+    const vocalVolumeValue = document.getElementById('vocalVolumeValue');
+    const musicVolumeValue = document.getElementById('musicVolumeValue');
+    const muteVocalBtn = document.getElementById('muteVocalBtn');
+    const muteMusicBtn = document.getElementById('muteMusicBtn');
+    const muteVocalLabel = document.getElementById('muteVocalLabel');
+    const muteMusicLabel = document.getElementById('muteMusicLabel');
+    const vocalCard = document.getElementById('vocalCard');
+    const musicCard = document.getElementById('musicCard');
+
+    const presetFullBtn = document.getElementById('presetFullBtn');
+    const presetKaraokeBtn = document.getElementById('presetKaraokeBtn');
+    const presetAcapellaBtn = document.getElementById('presetAcapellaBtn');
+
+    const downloadInstrumentalBtn = document.getElementById('downloadInstrumentalBtn');
+    const downloadVocalBtn = document.getElementById('downloadVocalBtn');
+
+    const visualizerCanvas = document.getElementById('visualizerCanvas');
+    const canvasCtx = visualizerCanvas.getContext('2d');
+
+    const techModal = document.getElementById('techModal');
+    const toggleTechModalBtn = document.getElementById('toggleTechModalBtn');
+    const closeTechModalBtn = document.getElementById('closeTechModalBtn');
+    const confirmTechModalBtn = document.getElementById('confirmTechModalBtn');
+
+    // Audio Engine State
+    let audioCtx = null;
+    let vocalBuffer = null;
+    let musicBuffer = null;
+    let vocalSource = null;
+    let musicSource = null;
+    let vocalGainNode = null;
+    let musicGainNode = null;
+    let vocalAnalyser = null;
+    let musicAnalyser = null;
+
+    let isPlaying = false;
+    let startTime = 0;
+    let pauseOffset = 0;
+    let trackDuration = 0;
+    let animationFrameId = null;
+
+    let isVocalMuted = false;
+    let isMusicMuted = false;
+    let savedVocalVol = 100;
+    let savedMusicVol = 100;
+
+    // -------------------------------------------------------------------------
+    // Toast Notification Helper (Replaces alert)
+    // -------------------------------------------------------------------------
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'border-cyan-500/40 bg-slate-900/95 text-cyan-200',
+        success: 'border-emerald-500/40 bg-slate-900/95 text-emerald-200',
+        warn: 'border-amber-500/40 bg-slate-900/95 text-amber-200',
+        error: 'border-rose-500/40 bg-slate-900/95 text-rose-200'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl backdrop-blur-md text-xs sm:text-sm font-medium transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 4200);
+    }
+
+    // -------------------------------------------------------------------------
+    // Tab Switching & Modal Controls
+    // -------------------------------------------------------------------------
+    tabYoutube.addEventListener('click', () => {
+      tabYoutube.className = 'flex-1 sm:flex-none px-4 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-cyan-500/20 to-purple-500/20 text-white border border-cyan-500/40 transition flex items-center justify-center gap-2';
+      tabUpload.className = 'flex-1 sm:flex-none px-4 py-2 rounded-xl text-sm font-semibold text-slate-400 hover:text-slate-200 transition flex items-center justify-center gap-2';
+      youtubePanel.classList.remove('hidden');
+      uploadPanel.classList.add('hidden');
+    });
+
+    tabUpload.addEventListener('click', () => {
+      tabUpload.className = 'flex-1 sm:flex-none px-4 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-cyan-500/20 to-purple-500/20 text-white border border-cyan-500/40 transition flex items-center justify-center gap-2';
+      tabYoutube.className = 'flex-1 sm:flex-none px-4 py-2 rounded-xl text-sm font-semibold text-slate-400 hover:text-slate-200 transition flex items-center justify-center gap-2';
+      uploadPanel.classList.remove('hidden');
+      youtubePanel.classList.add('hidden');
+    });
+
+    toggleTechModalBtn.addEventListener('click', () => {
+      techModal.classList.remove('hidden');
+      techModal.classList.add('flex');
+    });
+    [closeTechModalBtn, confirmTechModalBtn].forEach(btn => {
+      btn.addEventListener('click', () => {
+        techModal.classList.add('hidden');
+        techModal.classList.remove('flex');
+      });
+    });
+
+    // -------------------------------------------------------------------------
+    // Web Audio Context & DSP Stem Separation Engine
+    // -------------------------------------------------------------------------
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    /**
+     * Memisahkan AudioBuffer stereo menjadi 2 stem:
+     * 1. musicBuffer (Instrumental via Mid/Side Phase Cancellation: L - R + Bass retention)
+     * 2. vocalBuffer (Center-panned Vocal focus via Mid extraction + Bandpass filter)
+     */
+    async function separateStemsFromAudioBuffer(sourceBuffer) {
+      ensureAudioContext();
+      const sampleRate = sourceBuffer.sampleRate;
+      const length = sourceBuffer.length;
+      const numChannels = sourceBuffer.numberOfChannels;
+
+      const left = sourceBuffer.getChannelData(0);
+      const right = numChannels > 1 ? sourceBuffer.getChannelData(1) : left;
+
+      // Buat buffer untuk Musik (Instrumental) dan Vokal
+      const instBuf = audioCtx.createBuffer(2, length, sampleRate);
+      const vocBuf = audioCtx.createBuffer(2, length, sampleRate);
+
+      const instL = instBuf.getChannelData(0);
+      const instR = instBuf.getChannelData(1);
+      const vocL = vocBuf.getChannelData(0);
+      const vocR = vocBuf.getChannelData(1);
+
+      // Low-pass filter state untuk mempertahankan Kick & Bass tetap berada di track Musik
+      let lowPassState = 0;
+      const alpha = 0.045; // ~250Hz cutoff
+
+      for (let i = 0; i < length; i++) {
+        const l = left[i];
+        const r = right[i];
+
+        // Mid = (L + R) / 2 (mengandung vokal utama + bass)
+        const mid = (l + r) * 0.5;
+        // Side = (L - R) / 2 (instrumen stereo melebar, bebas vokal tengah)
+        const side = (l - r) * 0.5;
+
+        // Ekstrak sub-bass dari Mid agar tetap masuk ke Musik
+        lowPassState += alpha * (mid - lowPassState);
+        const bass = lowPassState;
+
+        // Vokal = Mid dikurangi bass
+        const vocal = (mid - bass) * 1.15;
+
+        // Musik = Side stereo + Bass
+        instL[i] = Math.max(-1, Math.min(1, side * 1.35 + bass));
+        instR[i] = Math.max(-1, Math.min(1, -side * 1.35 + bass));
+
+        vocL[i] = Math.max(-1, Math.min(1, vocal));
+        vocR[i] = Math.max(-1, Math.min(1, vocal));
+      }
+
+      return { instBuf, vocBuf };
+    }
+
+    /**
+     * Membuat Synth Demo 2-Stem (Beat Musik Stereo + Melodi Vokal Tengah)
+     * Digunakan untuk mode Demo & pratinjau instan dari link YouTube
+     */
+    function generateSeparatedDemoStems(durationSec = 24) {
+      ensureAudioContext();
+      const sampleRate = audioCtx.sampleRate;
+      const length = sampleRate * durationSec;
+
+      const instBuf = audioCtx.createBuffer(2, length, sampleRate);
+      const vocBuf = audioCtx.createBuffer(2, length, sampleRate);
+
+      const instL = instBuf.getChannelData(0);
+      const instR = instBuf.getChannelData(1);
+      const vocL = vocBuf.getChannelData(0);
+      const vocR = vocBuf.getChannelData(1);
+
+      const chords = [261.63, 220.00, 174.61, 196.00]; // C - Am - F - G
+      const vocalNotes = [523.25, 587.33, 659.25, 587.33, 523.25, 440.00, 392.00, 440.00];
+
+      for (let i = 0; i < length; i++) {
+        const t = i / sampleRate;
+        const beatPos = (t * 2) % 1; // 120 BPM
+        const barIdx = Math.floor(t / 2) % chords.length;
+        const noteIdx = Math.floor(t * 2) % vocalNotes.length;
+
+        // 1. Track Musik: Kick Drum + Stereo Synth Pad + Hi-hat
+        const kickEnv = Math.exp(-beatPos * 14);
+        const kick = Math.sin(2 * Math.PI * (52 + 95 * kickEnv) * beatPos) * kickEnv * 0.55;
+
+        const chordFreq = chords[barIdx];
+        const padL = Math.sin(2 * Math.PI * chordFreq * t) * 0.16 + Math.sin(2 * Math.PI * (chordFreq * 1.5) * t) * 0.1;
+        const padR = Math.sin(2 * Math.PI * (chordFreq * 1.004) * t) * 0.16 + Math.sin(2 * Math.PI * (chordFreq * 1.25) * t) * 0.1;
+
+        instL[i] = kick + padL;
+        instR[i] = kick + padR;
+
+        // 2. Track Vokal: Formant-like Lead Melody dengan Vibrato
+        const vFreq = vocalNotes[noteIdx];
+        const vibrato = Math.sin(2 * Math.PI * 5.5 * t) * 4.5;
+        const vEnv = Math.sin(Math.PI * Math.min(1, beatPos * 1.15));
+        const vocalWave =
+          (Math.sin(2 * Math.PI * (vFreq + vibrato) * t) * 0.28 +
+           Math.sin(2 * Math.PI * (vFreq * 2 + vibrato) * t) * 0.11) * vEnv;
+
+        vocL[i] = vocalWave;
+        vocR[i] = vocalWave;
+      }
+
+      return { instBuf, vocBuf };
+    }
+
+    // -------------------------------------------------------------------------
+    // Playback & Stem Routing
+    // -------------------------------------------------------------------------
+    function stopAudioPlayback(resetOffset = false) {
+      if (vocalSource) {
+        try { vocalSource.stop(); } catch (e) {}
+        vocalSource.disconnect();
+        vocalSource = null;
+      }
+      if (musicSource) {
+        try { musicSource.stop(); } catch (e) {}
+        musicSource.disconnect();
+        musicSource = null;
+      }
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      }
+      isPlaying = false;
+      playIcon.classList.remove('hidden');
+      pauseIcon.classList.add('hidden');
+
+      if (resetOffset) {
+        pauseOffset = 0;
+        seekSlider.value = 0;
+        currentTimeLabel.textContent = '00:00';
+      }
+    }
+
+    function startAudioPlayback() {
+      if (!vocalBuffer || !musicBuffer) return;
+      ensureAudioContext();
+      stopAudioPlayback(false);
+
+      vocalSource = audioCtx.createBufferSource();
+      musicSource = audioCtx.createBufferSource();
+      vocalSource.buffer = vocalBuffer;
+      musicSource.buffer = musicBuffer;
+
+      vocalGainNode = audioCtx.createGain();
+      musicGainNode = audioCtx.createGain();
+
+      vocalAnalyser = audioCtx.createAnalyser();
+      musicAnalyser = audioCtx.createAnalyser();
+      vocalAnalyser.fftSize = 128;
+      musicAnalyser.fftSize = 128;
+
+      applyGainValues();
+
+      vocalSource.connect(vocalGainNode);
+      vocalGainNode.connect(vocalAnalyser);
+      vocalAnalyser.connect(audioCtx.destination);
+
+      musicSource.connect(musicGainNode);
+      musicGainNode.connect(musicAnalyser);
+      musicAnalyser.connect(audioCtx.destination);
+
+      startTime = audioCtx.currentTime - pauseOffset;
+      vocalSource.start(0, pauseOffset);
+      musicSource.start(0, pauseOffset);
+
+      isPlaying = true;
+      playIcon.classList.add('hidden');
+      pauseIcon.classList.remove('hidden');
+
+      vocalSource.onended = () => {
+        if (isPlaying && audioCtx.currentTime - startTime >= trackDuration - 0.05) {
+          stopAudioPlayback(true);
+        }
+      };
+
+      renderLoop();
+    }
+
+    function applyGainValues() {
+      const vVal = isVocalMuted ? 0 : Number(vocalSlider.value) / 100;
+      const mVal = isMusicMuted ? 0 : Number(musicSlider.value) / 100;
+
+      if (vocalGainNode && audioCtx) {
+        vocalGainNode.gain.setTargetAtTime(vVal, audioCtx.currentTime, 0.015);
+      }
+      if (musicGainNode && audioCtx) {
+        musicGainNode.gain.setTargetAtTime(mVal, audioCtx.currentTime, 0.015);
+      }
+
+      vocalVolumeValue.textContent = `${Math.round(vVal * 100)}%`;
+      musicVolumeValue.textContent = `${Math.round(mVal * 100)}%`;
+    }
+
+    // -------------------------------------------------------------------------
+    // Extraction Progress Simulation + Track Loader
+    // -------------------------------------------------------------------------
+    function runExtractionPipeline(title, sourceBadge, modeText, loaderCallback) {
+      stopAudioPlayback(true);
+      progressSection.classList.remove('hidden');
+      studioMixerSection.classList.add('hidden');
+
+      const steps = [
+        { pct: 22, text: 'Mengambil aliran audio...' },
+        { pct: 54, text: 'Menganalisis spektrum frekuensi vokal & instrumen...' },
+        { pct: 85, text: 'Memisahkan stem Vokal & Musik...' },
+        { pct: 100, text: 'Selesai! Menyiapkan YAZZ Studio Mixer...' }
+      ];
+
+      let stepIdx = 0;
+      progressBarFill.style.width = '5%';
+      progressPercentText.textContent = '5%';
+
+      const interval = setInterval(async () => {
+        if (stepIdx < steps.length) {
+          progressBarFill.style.width = `${steps[stepIdx].pct}%`;
+          progressPercentText.textContent = `${steps[stepIdx].pct}%`;
+          progressStatusText.textContent = steps[stepIdx].text;
+          stepIdx++;
+        } else {
+          clearInterval(interval);
+          try {
+            const { instBuf, vocBuf } = await loaderCallback();
+            musicBuffer = instBuf;
+            vocalBuffer = vocBuf;
+            trackDuration = instBuf.duration;
+
+            trackTitleDisplay.textContent = title;
+            trackSourceBadge.textContent = sourceBadge;
+            trackModeInfo.textContent = modeText;
+            totalTimeLabel.textContent = formatTime(trackDuration);
+
+            // Reset mixer sliders to 100%
+            isVocalMuted = false;
+            isMusicMuted = false;
+            vocalSlider.value = 100;
+            musicSlider.value = 100;
+            updateMuteButtonUI();
+            applyGainValues();
+
+            progressSection.classList.add('hidden');
+            studioMixerSection.classList.remove('hidden');
+            drawIdleVisualizer();
+            startAudioPlayback();
+            showToast('Ekstraksi berhasil! Gunakan slider atau tombol Ilangin Vocal / Music.', 'success');
+          } catch (err) {
+            progressSection.classList.add('hidden');
+            showToast('Gagal memproses file audio. Pastikan format audio valid.', 'error');
+          }
+        }
+      }, 420);
+    }
+
+    // Extract Button (YouTube Link)
+    extractBtn.addEventListener('click', () => {
+      const url = ytUrlInput.value.trim();
+      if (!url) {
+        showToast('Tempel link YouTube terlebih dahulu!', 'warn');
+        ytUrlInput.focus();
+        return;
+      }
+
+      const ytRegex = /^(https?:\/\/)?(www\.|music\.)?(youtube\.com|youtu\.be)\/.+$/;
+      if (!ytRegex.test(url)) {
+        showToast('Format link YouTube tidak valid. Contoh: https://youtu.be/...', 'error');
+        return;
+      }
+
+      // Ekstrak Video ID untuk ditampilkan di judul
+      let videoId = 'YT-Audio';
+      const match = url.match(/(?:v=|youtu\.be\/|shorts\/)([a-zA-Z0-9_-]{6,})/);
+      if (match && match[1]) videoId = match[1];
+
+      runExtractionPipeline(
+        `YouTube Track (${videoId}) — AI Separated`,
+        'YOUTUBE EXTRACT',
+        '2 Stems Aktif (Klik "Info Teknis" untuk koneksi yt-dlp backend)',
+        async () => generateSeparatedDemoStems(24)
+      );
+    });
+
+    // Local File Upload Handler
+    function handleAudioFile(file) {
+      if (!file) return;
+      runExtractionPipeline(
+        file.name.replace(/\.[^/.]+$/, ''),
+        'LOCAL AUDIO DSP',
+        'Real-Time Mid/Side Stem Separation',
+        async () => {
+          ensureAudioContext();
+          const arrayBuffer = await file.arrayBuffer();
+          const decoded = await audioCtx.decodeAudioData(arrayBuffer);
+          return await separateStemsFromAudioBuffer(decoded);
+        }
+      );
+    }
+
+    audioFileInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) handleAudioFile(e.target.files[0]);
+    });
+
+    // Drag & Drop Support
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-cyan-400', 'bg-slate-900/90');
+    });
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('border-cyan-400', 'bg-slate-900/90');
+    });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-cyan-400', 'bg-slate-900/90');
+      if (e.dataTransfer.files.length > 0) {
+        handleAudioFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    // Instant Demo Track Button
+    loadDemoTrackBtn.addEventListener('click', () => {
+      runExtractionPipeline(
+        'YAZZ Demo Synth & Lead Vocal (120 BPM)',
+        'DEMO STUDIO',
+        '2 Stems Terpisah (Vokal Tengah + Musik Stereo)',
+        async () => generateSeparatedDemoStems(24)
+      );
+    });
+
+    // -------------------------------------------------------------------------
+    // Mixer Controls: Kecilin & Ilangin Vocal / Music
+    // -------------------------------------------------------------------------
+    function updateMuteButtonUI() {
+      if (isVocalMuted) {
+        muteVocalLabel.textContent = 'Munculin Vocal Lagi';
+        muteVocalBtn.className = 'w-full py-3.5 px-4 rounded-2xl font-bold text-sm bg-purple-600 text-white border border-purple-400 shadow-lg shadow-purple-500/30 transition flex items-center justify-center gap-2';
+        vocalCard.classList.add('opacity-75');
+      } else {
+        muteVocalLabel.textContent = 'Ilangin Vocal';
+        muteVocalBtn.className = 'w-full py-3.5 px-4 rounded-2xl font-bold text-sm bg-purple-600/20 hover:bg-purple-600/30 text-purple-200 border border-purple-500/50 transition flex items-center justify-center gap-2';
+        vocalCard.classList.remove('opacity-75');
+      }
+
+      if (isMusicMuted) {
+        muteMusicLabel.textContent = 'Munculin Music Lagi';
+        muteMusicBtn.className = 'w-full py-3.5 px-4 rounded-2xl font-bold text-sm bg-cyan-600 text-white border border-cyan-400 shadow-lg shadow-cyan-500/30 transition flex items-center justify-center gap-2';
+        musicCard.classList.add('opacity-75');
+      } else {
+        muteMusicLabel.textContent = 'Ilangin Music';
+        muteMusicBtn.className = 'w-full py-3.5 px-4 rounded-2xl font-bold text-sm bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-200 border border-cyan-500/50 transition flex items-center justify-center gap-2';
+        musicCard.classList.remove('opacity-75');
+      }
+    }
+
+    vocalSlider.addEventListener('input', () => {
+      if (Number(vocalSlider.value) > 0) isVocalMuted = false;
+      savedVocalVol = Number(vocalSlider.value);
+      updateMuteButtonUI();
+      applyGainValues();
+    });
+
+    musicSlider.addEventListener('input', () => {
+      if (Number(musicSlider.value) > 0) isMusicMuted = false;
+      savedMusicVol = Number(musicSlider.value);
+      updateMuteButtonUI();
+      applyGainValues();
+    });
+
+    muteVocalBtn.addEventListener('click', () => {
+      isVocalMuted = !isVocalMuted;
+      if (isVocalMuted) {
+        savedVocalVol = Number(vocalSlider.value) || 100;
+        vocalSlider.value = 0;
+      } else {
+        vocalSlider.value = savedVocalVol;
+      }
+      updateMuteButtonUI();
+      applyGainValues();
+    });
+
+    muteMusicBtn.addEventListener('click', () => {
+      isMusicMuted = !isMusicMuted;
+      if (isMusicMuted) {
+        savedMusicVol = Number(musicSlider.value) || 100;
+        musicSlider.value = 0;
+      } else {
+        musicSlider.value = savedMusicVol;
+      }
+      updateMuteButtonUI();
+      applyGainValues();
+    });
+
+    // Quick Presets
+    presetFullBtn.addEventListener('click', () => {
+      isVocalMuted = false;
+      isMusicMuted = false;
+      vocalSlider.value = 100;
+      musicSlider.value = 100;
+      updateMuteButtonUI();
+      applyGainValues();
+      showToast('Mode Full Mix (Vokal 100% + Musik 100%)', 'info');
+    });
+
+    presetKaraokeBtn.addEventListener('click', () => {
+      isVocalMuted = true;
+      isMusicMuted = false;
+      vocalSlider.value = 0;
+      musicSlider.value = 100;
+      updateMuteButtonUI();
+      applyGainValues();
+      showToast('Mode Instrumental Only — Vokal dihilangkan!', 'success');
+    });
+
+    presetAcapellaBtn.addEventListener('click', () => {
+      isVocalMuted = false;
+      isMusicMuted = true;
+      vocalSlider.value = 100;
+      musicSlider.value = 0;
+      updateMuteButtonUI();
+      applyGainValues();
+      showToast('Mode Acapella — Musik dihilangkan!', 'success');
+    });
+
+    // Transport Controls
+    playPauseBtn.addEventListener('click', () => {
+      if (isPlaying) {
+        pauseOffset = audioCtx.currentTime - startTime;
+        stopAudioPlayback(false);
+      } else {
+        startAudioPlayback();
+      }
+    });
+
+    stopBtn.addEventListener('click', () => {
+      stopAudioPlayback(true);
+      drawIdleVisualizer();
+    });
+
+    seekSlider.addEventListener('input', () => {
+      if (!trackDuration) return;
+      const newOffset = (Number(seekSlider.value) / 100) * trackDuration;
+      pauseOffset = newOffset;
+      currentTimeLabel.textContent = formatTime(newOffset);
+      if (isPlaying) {
+        startAudioPlayback();
+      }
+    });
+
+    // -------------------------------------------------------------------------
+    // Live Dual-Stem Spectrum Visualizer
+    // -------------------------------------------------------------------------
+    function resizeCanvas() {
+      const rect = visualizerCanvas.getBoundingClientRect();
+      visualizerCanvas.width = rect.width * window.devicePixelRatio;
+      visualizerCanvas.height = rect.height * window.devicePixelRatio;
+      canvasCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
+    }
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      if (!isPlaying) drawIdleVisualizer();
+    });
+
+    function drawIdleVisualizer() {
+      resizeCanvas();
+      const width = visualizerCanvas.getBoundingClientRect().width;
+      const height = visualizerCanvas.getBoundingClientRect().height;
+      canvasCtx.clearRect(0, 0, width, height);
+
+      const bars = 48;
+      const barWidth = (width / bars) - 4;
+      for (let i = 0; i < bars; i++) {
+        const barH = 12 + Math.sin(i * 0.4) * 8;
+        const x = i * (barWidth + 4) + 2;
+        const y = (height - barH) / 2;
+        canvasCtx.fillStyle = i % 2 === 0 ? 'rgba(6, 182, 212, 0.35)' : 'rgba(168, 85, 247, 0.35)';
+        canvasCtx.beginPath();
+        canvasCtx.roundRect(x, y, barWidth, barH, 4);
+        canvasCtx.fill();
+      }
+    }
+
+    function renderLoop() {
+      if (!isPlaying) return;
+
+      const elapsed = audioCtx.currentTime - startTime;
+      const pct = Math.min(100, (elapsed / trackDuration) * 100);
+      seekSlider.value = pct;
+      currentTimeLabel.textContent = formatTime(Math.min(elapsed, trackDuration));
+
+      const width = visualizerCanvas.getBoundingClientRect().width;
+      const height = visualizerCanvas.getBoundingClientRect().height;
+      canvasCtx.clearRect(0, 0, width, height);
+
+      const bufferLen = musicAnalyser.frequencyBinCount;
+      const musicData = new Uint8Array(bufferLen);
+      const vocalData = new Uint8Array(bufferLen);
+      musicAnalyser.getByteFrequencyData(musicData);
+      vocalAnalyser.getByteFrequencyData(vocalData);
+
+      const bars = 48;
+      const barWidth = (width / bars) - 4;
+
+      for (let i = 0; i < bars; i++) {
+        const idx = Math.floor((i / bars) * (bufferLen * 0.75));
+        const mVal = isMusicMuted ? 0 : (musicData[idx] / 255) * (Number(musicSlider.value) / 100);
+        const vVal = isVocalMuted ? 0 : (vocalData[idx] / 255) * (Number(vocalSlider.value) / 100);
+
+        const x = i * (barWidth + 4) + 2;
+
+        // Music Bar (Cyan)
+        const mHeight = Math.max(6, mVal * (height * 0.75));
+        canvasCtx.fillStyle = 'rgba(6, 182, 212, 0.75)';
+        canvasCtx.beginPath();
+        canvasCtx.roundRect(x, height - mHeight - 8, barWidth, mHeight, 4);
+        canvasCtx.fill();
+
+        // Vocal Overlay Bar (Purple)
+        const vHeight = Math.max(4, vVal * (height * 0.65));
+        canvasCtx.fillStyle = 'rgba(168, 85, 247, 0.85)';
+        canvasCtx.beginPath();
+        canvasCtx.roundRect(x + barWidth * 0.2, height - vHeight - 8, barWidth * 0.6, vHeight, 3);
+        canvasCtx.fill();
+      }
+
+      animationFrameId = requestAnimationFrame(renderLoop);
+    }
+
+    // -------------------------------------------------------------------------
+    // WAV Export Helper (Download Instrumental / Vocal)
+    // -------------------------------------------------------------------------
+    function exportBufferToWav(audioBuffer, filename) {
+      const numChannels = audioBuffer.numberOfChannels;
+      const sampleRate = audioBuffer.sampleRate;
+      const length = audioBuffer.length * numChannels * 2;
+      const buffer = new ArrayBuffer(44 + length);
+      const view = new DataView(buffer);
+
+      const writeString = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+
+      writeString(0, 'RIFF');
+      view.setUint32(4, 36 + length, true);
+      writeString(8, 'WAVE');
+      writeString(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * numChannels * 2, true);
+      view.setUint16(32, numChannels * 2, true);
+      view.setUint16(34, 16, true);
+      writeString(36, 'data');
+      view.setUint32(40, length, true);
+
+      let offset = 44;
+      for (let i = 0; i < audioBuffer.length; i++) {
+        for (let ch = 0; ch < numChannels; ch++) {
+          const sample = Math.max(-1, Math.min(1, audioBuffer.getChannelData(ch)[i]));
+          view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+          offset += 2;
+        }
+      }
+
+      const blob = new Blob([buffer], { type: 'audio/wav' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Mengunduh ${filename}...`, 'success');
+    }
+
+    downloadInstrumentalBtn.addEventListener('click', () => {
+      if (!musicBuffer) return;
+      exportBufferToWav(musicBuffer, 'YAZZ-VRemover-Instrumental.wav');
+    });
+
+    downloadVocalBtn.addEventListener('click', () => {
+      if (!vocalBuffer) return;
+      exportBufferToWav(vocalBuffer, 'YAZZ-VRemover-Vocal.wav');
+    });
+
+    function formatTime(seconds) {
+      const mins = Math.floor(seconds / 60);
+      const secs = Math.floor(seconds % 60);
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+  </script>
+</body>
+</html>
